@@ -1,0 +1,46 @@
+import { useState } from 'react'
+import toast from 'react-hot-toast'
+import Modal from './Modal'
+
+export default function NameModal({ title, initialValue = '', confirmLabel, onSubmit, onClose }) {
+  const [name, setName] = useState(initialValue)
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    try {
+      await onSubmit(name.trim())
+    } catch (err) {
+      toast.error(err.message)
+    }
+  }
+
+  return (
+    <Modal title={title} onClose={onClose}>
+      <form onSubmit={handleSubmit}>
+        <input
+          autoFocus
+          aria-label="Name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onFocus={(e) => e.target.select()}
+          className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+        />
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
