@@ -52,5 +52,8 @@ export async function initDb() {
   await sql`CREATE INDEX IF NOT EXISTS idx_folders_user_parent ON folders(user_id, parent_id)`
   await sql`CREATE INDEX IF NOT EXISTS idx_files_user_folder ON files(user_id, folder_id)`
 
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS idx_share_file ON share_links(file_id) WHERE file_id IS NOT NULL`
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS idx_share_folder ON share_links(folder_id) WHERE folder_id IS NOT NULL`
+  
   console.log('Database ready')
 }
