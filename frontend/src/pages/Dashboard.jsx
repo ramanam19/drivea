@@ -20,7 +20,10 @@ export default function Dashboard() {
   const parentId = folderId ?? null
   const currentFolder = parentId ? drive.getItem(parentId) : null
   const folderMissing =
-    parentId && (!currentFolder || currentFolder.type !== 'folder' || currentFolder.trashed)
+    parentId &&
+    (!currentFolder ||
+      currentFolder.type !== 'folder' ||
+      drive.getPath(parentId).some((folder) => folder.trashed))
 
   if (folderMissing) {
     return (

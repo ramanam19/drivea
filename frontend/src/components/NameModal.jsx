@@ -19,6 +19,7 @@ export default function NameModal({ title, initialValue = '', confirmLabel, onSu
       <form onSubmit={handleSubmit}>
         <input
           autoFocus
+          aria-label="Name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           onFocus={(e) => e.target.select()}
