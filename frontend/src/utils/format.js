@@ -5,3 +5,19 @@ export function formatBytes(bytes) {
   const value = bytes / 1024 ** i
   return `${value.toFixed(i === 0 ? 0 : 1)} ${units[i]}`
 }
+export function getFileKind(item) {
+  const type = item.mimeType || ''
+  if (type.startsWith('image/')) return 'image'
+  if (type.startsWith('video/')) return 'video'
+  if (type.startsWith('audio/')) return 'audio'
+  if (type === 'application/pdf') return 'pdf'
+  return 'other'
+}
+
+export function formatDate(iso) {
+  return new Date(iso).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}

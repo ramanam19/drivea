@@ -18,6 +18,7 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/dashboard/folder/:folderId" element={<Dashboard />} />
           <Route path="/shared" element={<SharedFiles />} />
           <Route path="/trash" element={<Trash />} />
         </Route>

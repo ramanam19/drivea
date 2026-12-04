@@ -1,5 +1,5 @@
 import { NavLink, useNavigate } from 'react-router-dom'
-import { Cloud, HardDrive, Link2, Trash2, LogOut, Plus } from 'lucide-react'
+import { Cloud, HardDrive, Link2, Trash2, LogOut } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { formatBytes } from '../utils/format'
 
@@ -9,11 +9,11 @@ const links = [
   { to: '/trash', label: 'Trash', icon: Trash2 },
 ]
 
-export default function Sidebar({ open, onClose }) {
+export default function Sidebar({ open, onClose, usedBytes }) {
   const { user, logout } = useApp()
   const navigate = useNavigate()
 
-  const used = user?.storageUsed ?? 0
+  const used = usedBytes ?? 0
   const limit = user?.storageLimit ?? 1
   const percent = Math.min(100, Math.round((used / limit) * 100))
   const nearlyFull = percent >= 90
@@ -44,14 +44,6 @@ export default function Sidebar({ open, onClose }) {
             <Cloud size={20} />
           </div>
           <span className="text-xl font-bold text-slate-900">Drivea</span>
-        </div>
-
-        {/* "New" button: we wire this up in Phase 4 */}
-        <div className="px-4">
-          <button className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700">
-            <Plus size={18} />
-            New
-          </button>
         </div>
 
         {/* Navigation links */}
