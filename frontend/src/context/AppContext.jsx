@@ -1,55 +1,66 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
+import api, { unwrap } from '../lib/api'
 
 const AppContext = createContext(null)
 
-const STORAGE_KEY = 'drivea_user'
-
 export function AppProvider({ children }) {
-  // Start with the saved user (if any) so a page refresh keeps you logged in
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY)
-      return saved ? JSON.parse(saved) : null
-    } catch {
-      return null
+  const [user, setUser] = useState(null)
+  const [authLoading, setAuthLoading] = useState(true)
+
+  // On startup, ask the server "who am I?" The login cookie answers.
+  useEffect(() => {
+    let cancelled = false
+    api
+      .get('/auth/me')
+      .then(({ data }) => {
+        if (!cancelled) setUser(data.user)
+      })
+      .catch(() => {}) // a 401 here just means "not logged in"
+      .finally(() => {
+        if (!cancelled) setAuthLoading(false)
+      })
+    return () => {
+      cancelled = true
     }
-  })
+  }, [])
 
-  const saveUser = (u) => {
-    setUser(u)
-    if (u) localStorage.setItem(STORAGE_KEY, JSON.stringify(u))
-    else localStorage.removeItem(STORAGE_KEY)
+  // If any request later says the session is gone, forget the user
+  useEffect(() => {
+    const onUnauthorized = () => setUser(null)
+    window.addEventListener('drivea:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('drivea:unauthorized', onUnauthorized)
+  }, [])
+
+  const login = async (email, password) => {
+    const { data } = await unwrap(() => api.post('/auth/login', { email, password }))
+    setUser(data.user)
   }
 
-  // TEMPORARY fake auth. Replaced by real API calls in Phase 8.
-  const login = async (email) => {
-    saveUser({
-      id: 1,
-      name: email.split('@')[0],
-      email,
-      storageUsed: 0,
-      storageLimit: 1024 * 1024 * 1024, // 1 GB in bytes
-    })
+  const register = async (name, email, password) => {
+    const { data } = await unwrap(() =>
+      api.post('/auth/register', { name, email, password })
+    )
+    setUser(data.user)
   }
 
-  const register = async (name, email) => {
-    saveUser({
-      id: 1,
-      name,
-      email,
-      storageUsed: 0,
-      storageLimit: 1024 * 1024 * 1024,
-    })
+  const logout = async () => {
+    try {
+      await api.post('/auth/logout')
+    } catch {
+      // even if this fails, we still forget the user locally
+    }
+    setUser(null)
   }
 
-  const logout = () => saveUser(null)
+  // The server tells us the new total after uploads and deletes
+  const setStorageUsed = (bytes) =>
+    setUser((current) => (current ? { ...current, storageUsed: bytes } : current))
 
-  const value = { user, login, register, logout }
+  const value = { user, authLoading, login, register, logout, setStorageUsed }
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }
 
-// A small helper so components can write: const { user } = useApp()
 // eslint-disable-next-line react-refresh/only-export-components
 export function useApp() {
   const context = useContext(AppContext)

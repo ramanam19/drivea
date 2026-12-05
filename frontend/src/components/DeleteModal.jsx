@@ -1,6 +1,20 @@
+import { useState } from 'react'
+import toast from 'react-hot-toast'
 import Modal from './Modal'
 
 export default function DeleteModal({ item, onConfirm, onClose }) {
+  const [busy, setBusy] = useState(false)
+
+  const handleConfirm = async () => {
+    setBusy(true)
+    try {
+      await onConfirm()
+    } catch (err) {
+      toast.error(err.message)
+      setBusy(false)
+    }
+  }
+
   return (
     <Modal title="Move to trash?" onClose={onClose}>
       <p className="text-sm text-slate-600">
@@ -16,10 +30,11 @@ export default function DeleteModal({ item, onConfirm, onClose }) {
           Cancel
         </button>
         <button
-          onClick={onConfirm}
-          className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+          onClick={handleConfirm}
+          disabled={busy}
+          className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Move to trash
+          {busy ? 'Moving...' : 'Move to trash'}
         </button>
       </div>
     </Modal>
