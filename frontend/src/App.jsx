@@ -4,17 +4,27 @@ import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
 import SharedFiles from './pages/SharedFiles'
 import Trash from './pages/Trash'
+import SharedView from './pages/SharedView'
+import NotFound from './pages/NotFound'
 import ProtectedRoute from './components/ProtectedRoute'
+import GuestRoute from './components/GuestRoute'
 import DashboardLayout from './components/DashboardLayout'
 
 export default function App() {
   return (
     <Routes>
-      {/* Public pages */}
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
-      {/* Pages only logged-in users can see */}
+      {/* Public: anyone with a share link */}
+      <Route path="/s/:token" element={<SharedView />} />
+
+      {/* Only for people who are NOT logged in */}
+      <Route element={<GuestRoute />}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+      </Route>
+
+      {/* Only for logged-in users */}
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
@@ -24,8 +34,7 @@ export default function App() {
         </Route>
       </Route>
 
-      {/* Anything else goes to the dashboard (which redirects to login if needed) */}
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   )
 }

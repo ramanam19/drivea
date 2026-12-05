@@ -5,16 +5,20 @@ import Spinner from './Spinner'
 import api, { getErrorMessage } from '../lib/api'
 import { getFileKind, formatBytes } from '../utils/format'
 
-export default function PreviewModal({ item, onClose }) {
+// 1. Accept an optional endpoint
+export default function PreviewModal({ item, onClose, urlEndpoint }) {
   const kind = getFileKind(item)
   const previewable = kind !== 'other'
+  // 2. Use it, or fall back to the owner's endpoint
+  const endpoint = urlEndpoint ?? `/files/${item.id}/url`
   const [state, setState] = useState({ status: 'loading', url: '', message: '' })
 
   // Ask the server for a temporary link to this file
-  useEffect(() => {
+   useEffect(() => {
     let cancelled = false
     api
-      .get(`/files/${item.id}/url`, { params: { download: !previewable } })
+      // 3. Request that endpoint
+      .get(endpoint, { params: { download: !previewable } })
       .then(({ data }) => {
         if (!cancelled) setState({ status: 'ready', url: data.url, message: '' })
       })
@@ -26,8 +30,8 @@ export default function PreviewModal({ item, onClose }) {
     return () => {
       cancelled = true
     }
-  }, [item.id, previewable])
-
+  }, [endpoint, previewable])
+  
   let content
   if (state.status === 'loading') {
     content = <Spinner label="Getting your file..." />

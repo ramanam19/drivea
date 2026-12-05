@@ -34,4 +34,10 @@ export async function unwrap(request) {
   }
 }
 
+// Ask the API for a temporary link, then start the download
+export async function downloadFrom(endpoint) {
+  const { data } = await unwrap(() => api.get(endpoint, { params: { download: true } }))
+  window.location.assign(data.url)
+}
+
 export default api

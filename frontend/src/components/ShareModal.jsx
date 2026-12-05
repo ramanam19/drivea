@@ -54,9 +54,6 @@ export default function ShareModal({ item, onCreate, onRevoke, onClose }) {
           >
             {busy ? 'Working...' : 'Stop sharing'}
           </button>
-          <p className="mt-3 text-xs text-slate-400">
-            The page for this link is built in Phase 9.
-          </p>
         </>
       ) : (
         <>
