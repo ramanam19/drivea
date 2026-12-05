@@ -22,20 +22,27 @@ export const createShare = async (req, res) => {
   // 16 random bytes = 128 bits: impossible to guess
   const token = randomBytes(16).toString('base64url')
 
-  let rows
+    let rows
   if (type === 'file') {
     await sql`
       INSERT INTO share_links (user_id, token, file_id)
-      VALUES (${req.userId}, ${token}, ${itemId})
+      SELECT ${req.userId}::uuid, ${token}::text, f.id
+      FROM files f
+      WHERE f.id = ${itemId} AND f.user_id = ${req.userId} AND NOT f.is_trashed
       ON CONFLICT (file_id) WHERE file_id IS NOT NULL DO NOTHING`
     rows = await sql`SELECT token, views, created_at FROM share_links WHERE file_id = ${itemId}`
   } else {
     await sql`
       INSERT INTO share_links (user_id, token, folder_id)
-      VALUES (${req.userId}, ${token}, ${itemId})
+      SELECT ${req.userId}::uuid, ${token}::text, f.id
+      FROM folders f
+      WHERE f.id = ${itemId} AND f.user_id = ${req.userId} AND NOT f.is_trashed
       ON CONFLICT (folder_id) WHERE folder_id IS NOT NULL DO NOTHING`
     rows = await sql`SELECT token, views, created_at FROM share_links WHERE folder_id = ${itemId}`
   }
+
+  // Nothing inserted and nothing existing: the item was trashed in the meantime
+  if (rows.length === 0) throw new HttpError(404, 'Item not found')
 
   res.status(201).json({
     share: { token: rows[0].token, views: rows[0].views, createdAt: rows[0].created_at },

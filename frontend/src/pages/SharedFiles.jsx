@@ -47,7 +47,7 @@ export default function SharedFiles() {
   const handleRevoke = async (share) => {
     setBusyToken(share.token)
     try {
-      await drive.revokeShare(share.itemId) // also clears the link in the drive list
+      await drive.revokeShare(share.itemId, share.token) // also clears the link in the drive list
       setState((current) => ({
         ...current,
         shares: current.shares.filter((s) => s.token !== share.token),

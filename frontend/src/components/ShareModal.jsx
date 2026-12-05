@@ -5,6 +5,9 @@ import Modal from './Modal'
 
 export default function ShareModal({ item, onCreate, onRevoke, onClose }) {
   const [busy, setBusy] = useState(false)
+  // A dialog can't be dismissed while its request is running
+  const close = busy ? () => {} : onClose
+
   const link = item.shareToken ? `${window.location.origin}/s/${item.shareToken}` : ''
 
   // Run a share action with a busy state and a readable error

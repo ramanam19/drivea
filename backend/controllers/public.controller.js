@@ -86,6 +86,11 @@ export const openShare = async (req, res) => {
         )
         SELECT id, name FROM up ORDER BY depth DESC`,
   ])
+  // If the owner moved this folder out of the shared folder while we were
+  // reading, the path no longer starts at the shared folder. Don't reveal it.
+  if (path.length === 0 || path[0].id !== rootId) {
+    throw new HttpError(404, 'Folder not found')
+  }
 
   res.json({
     type: 'folder',

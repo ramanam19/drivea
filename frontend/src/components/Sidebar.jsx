@@ -2,6 +2,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import { Cloud, HardDrive, Link2, Trash2, LogOut } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { formatBytes } from '../utils/format'
+import toast from 'react-hot-toast'
 
 const links = [
   { to: '/dashboard', label: 'My Drive', icon: HardDrive },
@@ -18,10 +19,14 @@ export default function Sidebar({ open, onClose }) {
   const percent = Math.min(100, Math.round((used / limit) * 100))
   const nearlyFull = percent >= 90
 
-  const handleLogout = async () => {
+ const handleLogout = async () => {
+  try {
     await logout()
     navigate('/login')
+  } catch (err) {
+    toast.error(err.message) // still logged in, so say so
   }
+}
 
   return (
     <>

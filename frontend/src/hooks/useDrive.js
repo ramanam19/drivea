@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import api, { unwrap } from '../lib/api'
 import { useApp } from '../context/AppContext'
 
@@ -11,10 +11,21 @@ const fetchItems = async () => {
 const pathFor = (item) => (item.type === 'folder' ? `/folders/${item.id}` : `/files/${item.id}`)
 
 export default function useDrive() {
-  const { setStorageUsed } = useApp()
+  const { refreshUser } = useApp()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  // Counts local changes. A refresh that overlapped a change is thrown away and redone.
+  const version = useRef(0)
+  const bump = () => {
+    version.current += 1
+  }
+
+  // Quietly update the storage meter from the server
+  const updateUsage = () => {
+    refreshUser().catch(() => {})
+  }
 
   // Load everything the user owns when the drive first appears
   useEffect(() => {
@@ -34,8 +45,17 @@ export default function useDrive() {
     }
   }, [])
 
-  // Reload from the server (used after trash and restore, which can touch many items)
+  // Reload from the server (after trash, restore and delete, which can touch many items)
   const refresh = async () => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const seen = version.current
+      const list = await unwrap(fetchItems)
+      if (seen === version.current) {
+        setItems(list)
+        return
+      }
+      // A change finished while we were loading, so this list may be out of date. Retry.
+    }
     setItems(await unwrap(fetchItems))
   }
 
@@ -63,6 +83,7 @@ export default function useDrive() {
   // ---------- Changing (each one asks the server first) ----------
   const createFolder = async (name, parentId) => {
     const { data } = await unwrap(() => api.post('/folders', { name, parentId }))
+    bump()
     setItems((prev) => [...prev, data.item])
   }
 
@@ -72,20 +93,23 @@ export default function useDrive() {
     Array.from(fileList).forEach((file) => form.append('files', file))
 
     const { data } = await unwrap(() => api.post('/files/upload', form))
+    bump()
     setItems((prev) => [...prev, ...data.items])
-    setStorageUsed(data.storageUsed)
+    updateUsage()
     return data.items.length
   }
 
   const renameItem = async (id, name) => {
     const item = getItem(id)
     const { data } = await unwrap(() => api.patch(pathFor(item), { name }))
+    bump()
     setItems((prev) => prev.map((i) => (i.id === id ? data.item : i)))
   }
 
   const moveItem = async (id, newParentId) => {
     const item = getItem(id)
     const { data } = await unwrap(() => api.patch(pathFor(item), { parentId: newParentId }))
+    bump()
     setItems((prev) => prev.map((i) => (i.id === id ? data.item : i)))
   }
 
@@ -93,41 +117,50 @@ export default function useDrive() {
   const trashItem = async (id) => {
     const item = getItem(id)
     await unwrap(() => api.delete(pathFor(item)))
+    bump()
     await refresh()
   }
 
-  // The next three are used by the Trash page in Phase 9
   const restoreItem = async (id) => {
     const item = getItem(id)
     await unwrap(() => api.post(`${pathFor(item)}/restore`))
+    bump()
     await refresh()
   }
 
   const deleteForever = async (id) => {
     const item = getItem(id)
-    const { data } = await unwrap(() => api.delete(`${pathFor(item)}/permanent`))
-    setStorageUsed(data.storageUsed)
+    await unwrap(() => api.delete(`${pathFor(item)}/permanent`))
+    bump()
     await refresh()
+    updateUsage()
   }
 
   const emptyTrash = async () => {
     const { data } = await unwrap(() => api.delete('/trash'))
-    setStorageUsed(data.storageUsed)
+    bump()
     await refresh()
+    updateUsage()
     return data.deleted
   }
 
   const createShare = async (id) => {
     const item = getItem(id)
     const { data } = await unwrap(() => api.post('/shares', { type: item.type, id }))
+    bump()
     setItems((prev) =>
       prev.map((i) => (i.id === id ? { ...i, shareToken: data.share.token } : i))
     )
   }
 
-  const revokeShare = async (id) => {
-    const item = getItem(id)
-    await unwrap(() => api.delete(`/shares/${item.shareToken}`))
+  // The Shared Links page passes the token from its own row, because the
+  // drive list may be older than a link created in another tab
+  const revokeShare = async (id, token) => {
+    const shareToken = token ?? getItem(id)?.shareToken
+    if (!shareToken) throw new Error('This item has no active link')
+
+    await unwrap(() => api.delete(`/shares/${shareToken}`))
+    bump()
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, shareToken: null } : i)))
   }
 

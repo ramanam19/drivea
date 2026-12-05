@@ -5,7 +5,7 @@ import { FolderPlus, Upload, FolderOpen } from 'lucide-react'
 import Breadcrumbs from '../components/Breadcrumbs'
 import FileGrid from '../components/FileGrid'
 import NameModal from '../components/NameModal'
-import DeleteModal from '../components/DeleteModal'
+import ConfirmModal from '../components/ConfirmModal'
 import MoveModal from '../components/MoveModal'
 import ShareModal from '../components/ShareModal'
 import PreviewModal from '../components/PreviewModal'
@@ -183,8 +183,17 @@ export default function Dashboard() {
       )}
 
       {modal?.type === 'delete' && modalItem && (
-        <DeleteModal
-          item={modalItem}
+        <ConfirmModal
+          title="Move to trash?"
+          message={
+            <>
+              <span className="font-medium text-slate-900">{modalItem.name}</span> will be
+              moved to the trash{modalItem.type === 'folder' ? ', along with everything inside it' : ''}.
+              Any share link for it will stop working.
+            </>
+          }
+          confirmLabel="Move to trash"
+          busyLabel="Moving..."
           onClose={closeModal}
           onConfirm={async () => {
             await drive.trashItem(modalItem.id)

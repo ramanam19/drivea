@@ -6,7 +6,9 @@ import Modal from './Modal'
 export default function MoveModal({ item, drive, onMove, onClose }) {
   const [selected, setSelected] = useState(item.parentId ?? 'root')
   const [busy, setBusy] = useState(false)
-
+  // A dialog can't be dismissed while its request is running
+  const close = busy ? () => {} : onClose
+  
   // A folder can't go inside itself or its own subfolders
   const blocked = new Set([item.id, ...drive.getDescendantIds(item.id)])
 
@@ -57,8 +59,9 @@ export default function MoveModal({ item, drive, onMove, onClose }) {
       </div>
       <div className="mt-5 flex justify-end gap-2">
         <button
-          onClick={onClose}
-          className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100"
+          onClick={close}
+          disabled={busy}
+          className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-50"
         >
           Cancel
         </button>

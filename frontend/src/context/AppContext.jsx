@@ -1,13 +1,15 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import api, { unwrap } from '../lib/api'
+import api, { getErrorMessage, unwrap } from '../lib/api'
 
 const AppContext = createContext(null)
 
 export function AppProvider({ children }) {
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
+  const [sessionError, setSessionError] = useState('')
+  const [attempt, setAttempt] = useState(0)
 
-  // On startup, ask the server "who am I?" The login cookie answers.
+  // On startup (and on every retry), ask the server "who am I?"
   useEffect(() => {
     let cancelled = false
     api
@@ -15,14 +17,25 @@ export function AppProvider({ children }) {
       .then(({ data }) => {
         if (!cancelled) setUser(data.user)
       })
-      .catch(() => {}) // a 401 here just means "not logged in"
+      .catch((err) => {
+        if (cancelled) return
+        // 401 simply means "not logged in". Anything else (network down, server
+        // error) means we DON'T KNOW, so we say so instead of logging the user out.
+        if (err.response?.status !== 401) setSessionError(getErrorMessage(err))
+      })
       .finally(() => {
         if (!cancelled) setAuthLoading(false)
       })
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [attempt])
+
+  const retrySession = () => {
+    setSessionError('')
+    setAuthLoading(true)
+    setAttempt((n) => n + 1)
+  }
 
   // If any request later says the session is gone, forget the user
   useEffect(() => {
@@ -43,20 +56,28 @@ export function AppProvider({ children }) {
     setUser(data.user)
   }
 
+  // If the server can't be reached, we are NOT logged out, so this throws
   const logout = async () => {
-    try {
-      await api.post('/auth/logout')
-    } catch {
-      // even if this fails, we still forget the user locally
-    }
+    await unwrap(() => api.post('/auth/logout'))
     setUser(null)
   }
 
-  // The server tells us the new total after uploads and deletes
-  const setStorageUsed = (bytes) =>
-    setUser((current) => (current ? { ...current, storageUsed: bytes } : current))
+  // Re-read the account (storage numbers) from the server
+  const refreshUser = async () => {
+    const { data } = await unwrap(() => api.get('/auth/me'))
+    setUser(data.user)
+  }
 
-  const value = { user, authLoading, login, register, logout, setStorageUsed }
+  const value = {
+    user,
+    authLoading,
+    sessionError,
+    retrySession,
+    login,
+    register,
+    logout,
+    refreshUser,
+  }
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }

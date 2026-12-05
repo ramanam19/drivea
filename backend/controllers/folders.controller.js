@@ -55,9 +55,14 @@ export const updateFolder = async (req, res) => {
   await assertFolderUsable(req.userId, parentId)
   await assertNameFree(req.userId, parentId, name, { ignoreFolderId: id })
 
+   const hasName = 'name' in body
+  const hasParent = 'parentId' in body
+
   await sql`
-    UPDATE folders SET name = ${name}, parent_id = ${parentId}
-    WHERE id = ${id} AND user_id = ${req.userId}`
+    UPDATE folders
+    SET name = CASE WHEN ${hasName}::boolean THEN ${name}::text ELSE name END,
+        parent_id = CASE WHEN ${hasParent}::boolean THEN ${parentId}::uuid ELSE parent_id END
+    WHERE id = ${id} AND user_id = ${req.userId} AND NOT is_trashed`
 
   const row = await fetchFolder(req.userId, id)
   res.json({ item: toFolder(row) })

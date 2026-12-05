@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import requireAuth from '../middleware/auth.js'
-import { upload } from '../middleware/upload.js'
+import { upload, checkQuotaFirst } from '../middleware/upload.js'
 import { getDrive } from '../controllers/drive.controller.js'
 import { createFolder, updateFolder } from '../controllers/folders.controller.js'
 import { uploadFiles, updateFile, getFileUrl } from '../controllers/files.controller.js'
@@ -29,7 +29,7 @@ router.post('/folders/:id/restore', restoreFolder)
 router.delete('/folders/:id/permanent', deleteFolderForever)
 
 // Files
-router.post('/files/upload', upload.array('files'), uploadFiles)
+router.post('/files/upload', checkQuotaFirst, upload.array('files'), uploadFiles)
 router.patch('/files/:id', updateFile)
 router.delete('/files/:id', trashFile)
 router.post('/files/:id/restore', restoreFile)

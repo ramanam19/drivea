@@ -34,13 +34,24 @@ const toUser = (row) => ({
 })
 
 export const register = async (req, res) => {
-  const { name, email, password } = req.body
+  const { name, email, password } = req.body ?? {}
 
-  if (!name || !email || !password) {
+  // Require real strings before touching them (a number would crash .trim())
+  if (
+    typeof name !== 'string' || typeof email !== 'string' || typeof password !== 'string' ||
+    !name.trim() || !email.trim() || !password
+  ) {
     return res.status(400).json({ message: 'All fields are required' })
+  }
+  if (name.trim().length > 100 || email.length > 254) {
+    return res.status(400).json({ message: 'Name or email is too long' })
   }
   if (password.length < 6) {
     return res.status(400).json({ message: 'Password must be at least 6 characters' })
+  }
+  // bcrypt silently ignores everything after 72 bytes, so refuse longer passwords
+  if (Buffer.byteLength(password, 'utf8') > 72) {
+    return res.status(400).json({ message: 'Password is too long (max 72 bytes)' })
   }
 
   const cleanEmail = email.trim().toLowerCase()
@@ -52,27 +63,34 @@ export const register = async (req, res) => {
 
   const passwordHash = await bcrypt.hash(password, 10)
 
-  const rows = await sql`
-    INSERT INTO users (name, email, password_hash)
-    VALUES (${name.trim()}, ${cleanEmail}, ${passwordHash})
-    RETURNING id, name, email, storage_used, storage_limit`
+  let rows
+  try {
+    rows = await sql`
+      INSERT INTO users (name, email, password_hash)
+      VALUES (${name.trim()}, ${cleanEmail}, ${passwordHash})
+      RETURNING id, name, email, storage_used, storage_limit`
+  } catch (err) {
+    // Two registrations for the same email at once: the database stops the second one
+    if (err.code === '23505') {
+      return res.status(409).json({ message: 'Email is already registered' })
+    }
+    throw err
+  }
 
   setAuthCookie(res, rows[0].id)
   res.status(201).json({ user: toUser(rows[0]) })
 }
 
 export const login = async (req, res) => {
-  const { email, password } = req.body
+  const { email, password } = req.body ?? {}
 
-  if (!email || !password) {
+  if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
     return res.status(400).json({ message: 'Email and password are required' })
   }
 
   const rows = await sql`SELECT * FROM users WHERE email = ${email.trim().toLowerCase()}`
   const user = rows[0]
 
-  // Same message for "no such email" and "wrong password", so attackers can't
-  // find out which emails are registered.
   const valid = user && (await bcrypt.compare(password, user.password_hash))
   if (!valid) {
     return res.status(401).json({ message: 'Invalid email or password' })
