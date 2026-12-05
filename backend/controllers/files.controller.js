@@ -3,6 +3,7 @@ import sql from '../config/db.js'
 import { putObject, deleteObjects, getDownloadUrl } from '../config/storage.js'
 import {
   HttpError,
+  INLINE_OK,
   assertFolderUsable,
   assertNameFree,
   cleanName,
@@ -102,10 +103,6 @@ export const updateFile = async (req, res) => {
   const row = await fetchFile(req.userId, id)
   res.json({ item: toFile(row) })
 }
-
-// Only types that are safe to show inside the browser are opened inline.
-// Everything else is served as a download.
-const INLINE_OK = /^(image|video|audio)\/|^application\/pdf$/
 
 export const getFileUrl = async (req, res) => {
   const id = requireId(req.params.id)

@@ -44,9 +44,14 @@ export async function putObject(key, body, contentType) {
 
 // Deleting many objects: one request each, and one failure doesn't stop the rest
 export async function deleteObjects(keys) {
-  await Promise.allSettled(
+  const results = await Promise.allSettled(
     keys.map((Key) => s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key })))
   )
+  results.forEach((result, i) => {
+    if (result.status === 'rejected') {
+      console.error('Could not delete object', keys[i], result.reason?.message)
+    }
+  })
 }
 
 // A temporary link (5 minutes) the browser can use to download or preview a file

@@ -45,6 +45,7 @@ export const toFolder = (row) => ({
   mimeType: '',
   shareToken: row.share_token ?? null,
   trashed: row.is_trashed,
+  trashedAt: row.trashed_at,
   createdAt: row.created_at,
 })
 
@@ -57,6 +58,7 @@ export const toFile = (row) => ({
   mimeType: row.mime_type ?? '',
   shareToken: row.share_token ?? null,
   trashed: row.is_trashed,
+  trashedAt: row.trashed_at,
   createdAt: row.created_at,
 })
 
@@ -116,3 +118,6 @@ export async function assertNameFree(
     throw new HttpError(409, `"${name}" already exists in this folder`)
   }
 }
+
+// File types that are safe to show inside the browser; everything else downloads
+export const INLINE_OK = /^(image|video|audio)\/|^application\/pdf$/
