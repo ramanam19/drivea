@@ -9,17 +9,17 @@ const links = [
   { to: '/trash', label: 'Trash', icon: Trash2 },
 ]
 
-export default function Sidebar({ open, onClose, usedBytes }) {
+export default function Sidebar({ open, onClose }) {
   const { user, logout } = useApp()
   const navigate = useNavigate()
 
-  const used = usedBytes ?? 0
+  const used = user?.storageUsed ?? 0
   const limit = user?.storageLimit ?? 1
   const percent = Math.min(100, Math.round((used / limit) * 100))
   const nearlyFull = percent >= 90
 
-  const handleLogout = () => {
-    logout()
+  const handleLogout = async () => {
+    await logout()
     navigate('/login')
   }
 

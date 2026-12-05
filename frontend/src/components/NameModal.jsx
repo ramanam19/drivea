@@ -4,13 +4,16 @@ import Modal from './Modal'
 
 export default function NameModal({ title, initialValue = '', confirmLabel, onSubmit, onClose }) {
   const [name, setName] = useState(initialValue)
+  const [busy, setBusy] = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    setBusy(true)
     try {
       await onSubmit(name.trim())
     } catch (err) {
       toast.error(err.message)
+      setBusy(false)
     }
   }
 
@@ -35,7 +38,8 @@ export default function NameModal({ title, initialValue = '', confirmLabel, onSu
           </button>
           <button
             type="submit"
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            disabled={busy}
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {confirmLabel}
           </button>

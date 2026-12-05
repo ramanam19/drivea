@@ -5,6 +5,7 @@ import Modal from './Modal'
 
 export default function MoveModal({ item, drive, onMove, onClose }) {
   const [selected, setSelected] = useState(item.parentId ?? 'root')
+  const [busy, setBusy] = useState(false)
 
   // A folder can't go inside itself or its own subfolders
   const blocked = new Set([item.id, ...drive.getDescendantIds(item.id)])
@@ -23,11 +24,13 @@ export default function MoveModal({ item, drive, onMove, onClose }) {
 
   const unchanged = selected === (item.parentId ?? 'root')
 
-  const handleMove = () => {
+  const handleMove = async () => {
+    setBusy(true)
     try {
-      onMove(selected === 'root' ? null : selected)
+      await onMove(selected === 'root' ? null : selected)
     } catch (err) {
       toast.error(err.message)
+      setBusy(false)
     }
   }
 
@@ -61,10 +64,10 @@ export default function MoveModal({ item, drive, onMove, onClose }) {
         </button>
         <button
           onClick={handleMove}
-          disabled={unchanged}
+          disabled={unchanged || busy}
           className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Move here
+          {busy ? 'Moving...' : 'Move here'}
         </button>
       </div>
     </Modal>
