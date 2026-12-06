@@ -1,4 +1,6 @@
 import 'dotenv/config'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
@@ -26,10 +28,27 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
 
 const app = express()
 
-// Only turn this on when the app really sits behind a hosting proxy
-if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY))
+// Only trust a proxy when the host's settings say how many sit in front of us
+const proxyHops = Number.parseInt(process.env.TRUST_PROXY ?? '', 10)
+if (Number.isInteger(proxyHops) && proxyHops > 0) {
+  app.set('trust proxy', proxyHops)
+}
 
-app.use(helmet()) // safe headers on every response
+// Previews load straight from Object Storage, so the page must be allowed to show them
+const storageOrigin = new URL(process.env.AWS_ENDPOINT_URL_S3).origin
+
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        'img-src': ["'self'", 'data:', storageOrigin],
+        'media-src': ["'self'", storageOrigin],
+        'frame-src': ["'self'", storageOrigin],
+      },
+    },
+  })
+)
 app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }))
 app.use(express.json({ limit: '100kb' }))
 app.use(cookieParser())
@@ -47,6 +66,19 @@ app.use('/api', requireSameOrigin) // blocks writes coming from other websites
 app.use('/api/auth', authRoutes)
 app.use('/api/public', publicRoutes) // no login needed: must come BEFORE driveRoutes
 app.use('/api', driveRoutes)
+
+// ---- In production, also serve the built React app (one service, one address) ----
+if (process.env.NODE_ENV === 'production') {
+  const clientDist = path.join(path.dirname(fileURLToPath(import.meta.url)), '../frontend/dist')
+
+  app.use(express.static(clientDist))
+
+  // Any page address (not an API call) gets the React app, which then shows the right page
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api/')) return next()
+    res.sendFile(path.join(clientDist, 'index.html'))
+  })
+}
 
 app.use((req, res) => res.status(404).json({ message: 'Route not found' }))
 
@@ -89,4 +121,8 @@ const PORT = process.env.PORT || 5000
 initDb()
   .then(() => {
     app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`))
+  })
+  .catch((err) => {
+    console.error('Failed to set up the database:', err)
+    process.exit(1)
   })

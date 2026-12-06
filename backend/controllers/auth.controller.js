@@ -6,14 +6,11 @@ const COOKIE_NAME = 'token'
 
 // Cookie settings. In production the frontend and backend are usually on
 // different domains, which needs secure + sameSite "none".
-const baseCookie = () => {
-  const isProd = process.env.NODE_ENV === 'production'
-  return {
-    httpOnly: true, // JavaScript can't read it, which blocks token theft via XSS
-    secure: isProd,
-    sameSite: isProd ? 'none' : 'lax',
-  }
-}
+const baseCookie = () => ({
+  httpOnly: true, // JavaScript can't read it, which blocks token theft via XSS
+  secure: process.env.NODE_ENV === 'production', // HTTPS only when deployed
+  sameSite: 'lax', // only sent for requests from our own site
+})
 
 const signToken = (userId) =>
   jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn: '7d' })
