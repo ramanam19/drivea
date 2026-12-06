@@ -5,7 +5,10 @@ import Modal from './Modal'
 
 export default function MoveModal({ item, drive, onMove, onClose }) {
   const [selected, setSelected] = useState(item.parentId ?? 'root')
-
+  const [busy, setBusy] = useState(false)
+  // A dialog can't be dismissed while its request is running
+  const close = busy ? () => {} : onClose
+  
   // A folder can't go inside itself or its own subfolders
   const blocked = new Set([item.id, ...drive.getDescendantIds(item.id)])
 
@@ -23,11 +26,13 @@ export default function MoveModal({ item, drive, onMove, onClose }) {
 
   const unchanged = selected === (item.parentId ?? 'root')
 
-  const handleMove = () => {
+  const handleMove = async () => {
+    setBusy(true)
     try {
-      onMove(selected === 'root' ? null : selected)
+      await onMove(selected === 'root' ? null : selected)
     } catch (err) {
       toast.error(err.message)
+      setBusy(false)
     }
   }
 
@@ -54,17 +59,18 @@ export default function MoveModal({ item, drive, onMove, onClose }) {
       </div>
       <div className="mt-5 flex justify-end gap-2">
         <button
-          onClick={onClose}
-          className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100"
+          onClick={close}
+          disabled={busy}
+          className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-50"
         >
           Cancel
         </button>
         <button
           onClick={handleMove}
-          disabled={unchanged}
+          disabled={unchanged || busy}
           className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Move here
+          {busy ? 'Moving...' : 'Move here'}
         </button>
       </div>
     </Modal>

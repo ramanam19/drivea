@@ -5,10 +5,12 @@ import { FolderPlus, Upload, FolderOpen } from 'lucide-react'
 import Breadcrumbs from '../components/Breadcrumbs'
 import FileGrid from '../components/FileGrid'
 import NameModal from '../components/NameModal'
-import DeleteModal from '../components/DeleteModal'
+import ConfirmModal from '../components/ConfirmModal'
 import MoveModal from '../components/MoveModal'
 import ShareModal from '../components/ShareModal'
 import PreviewModal from '../components/PreviewModal'
+import Spinner from '../components/Spinner'
+import { MAX_FILE_SIZE, MAX_FILES, formatBytes } from '../utils/format'
 
 export default function Dashboard() {
   const { search, sortBy, sortOrder, drive } = useOutletContext()
@@ -16,6 +18,23 @@ export default function Dashboard() {
   const navigate = useNavigate()
   const fileInput = useRef(null)
   const [modal, setModal] = useState(null) // { type, id } or null
+  const [uploading, setUploading] = useState(false)
+
+  if (drive.loading) return <Spinner label="Loading your files..." />
+
+  if (drive.error) {
+    return (
+      <div className="py-20 text-center">
+        <p className="text-red-600">{drive.error}</p>
+        <button
+          onClick={() => window.location.reload()}
+          className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+        >
+          Try again
+        </button>
+      </div>
+    )
+  }
 
   const parentId = folderId ?? null
   const currentFolder = parentId ? drive.getItem(parentId) : null
@@ -61,16 +80,29 @@ export default function Dashboard() {
 
   const handleAction = (type, item) => setModal({ type, id: item.id })
 
-  const handleUpload = (e) => {
-    const files = e.target.files
-    if (!files.length) return
+  const handleUpload = async (e) => {
+    const files = Array.from(e.target.files)
+    e.target.value = '' // lets you pick the same file again later
+    if (files.length === 0) return
+
+    // Check the limits here first, so we don't send a huge file for nothing
+    if (files.length > MAX_FILES) {
+      return toast.error(`You can upload up to ${MAX_FILES} files at a time`)
+    }
+    const tooBig = files.find((file) => file.size > MAX_FILE_SIZE)
+    if (tooBig) {
+      return toast.error(`"${tooBig.name}" is larger than ${formatBytes(MAX_FILE_SIZE)}`)
+    }
+
+    setUploading(true)
     try {
-      const count = drive.uploadFiles(files, parentId)
+      const count = await drive.uploadFiles(files, parentId)
       toast.success(`${count} file${count > 1 ? 's' : ''} uploaded`)
     } catch (err) {
       toast.error(err.message)
+    } finally {
+      setUploading(false)
     }
-    e.target.value = '' // lets you pick the same file again later
   }
 
   return (
@@ -87,9 +119,10 @@ export default function Dashboard() {
           </button>
           <button
             onClick={() => fileInput.current.click()}
-            className="flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            disabled={uploading}
+            className="flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Upload size={16} /> Upload
+            <Upload size={16} /> {uploading ? 'Uploading...' : 'Upload'}
           </button>
           <input ref={fileInput} type="file" multiple hidden onChange={handleUpload} />
         </div>
@@ -114,8 +147,8 @@ export default function Dashboard() {
           initialValue="Untitled folder"
           confirmLabel="Create"
           onClose={closeModal}
-          onSubmit={(name) => {
-            drive.createFolder(name, parentId)
+          onSubmit={async (name) => {
+            await drive.createFolder(name, parentId)
             toast.success('Folder created')
             closeModal()
           }}
@@ -128,8 +161,8 @@ export default function Dashboard() {
           initialValue={modalItem.name}
           confirmLabel="Save"
           onClose={closeModal}
-          onSubmit={(name) => {
-            drive.renameItem(modalItem.id, name)
+          onSubmit={async (name) => {
+            await drive.renameItem(modalItem.id, name)
             toast.success('Renamed')
             closeModal()
           }}
@@ -141,8 +174,8 @@ export default function Dashboard() {
           item={modalItem}
           drive={drive}
           onClose={closeModal}
-          onMove={(newParentId) => {
-            drive.moveItem(modalItem.id, newParentId)
+          onMove={async (newParentId) => {
+            await drive.moveItem(modalItem.id, newParentId)
             toast.success('Moved')
             closeModal()
           }}
@@ -150,11 +183,20 @@ export default function Dashboard() {
       )}
 
       {modal?.type === 'delete' && modalItem && (
-        <DeleteModal
-          item={modalItem}
+        <ConfirmModal
+          title="Move to trash?"
+          message={
+            <>
+              <span className="font-medium text-slate-900">{modalItem.name}</span> will be
+              moved to the trash{modalItem.type === 'folder' ? ', along with everything inside it' : ''}.
+              Any share link for it will stop working.
+            </>
+          }
+          confirmLabel="Move to trash"
+          busyLabel="Moving..."
           onClose={closeModal}
-          onConfirm={() => {
-            drive.trashItem(modalItem.id)
+          onConfirm={async () => {
+            await drive.trashItem(modalItem.id)
             toast.success('Moved to trash')
             closeModal()
           }}

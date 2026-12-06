@@ -1,55 +1,87 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
+import api, { getErrorMessage, unwrap } from '../lib/api'
 
 const AppContext = createContext(null)
 
-const STORAGE_KEY = 'drivea_user'
-
 export function AppProvider({ children }) {
-  // Start with the saved user (if any) so a page refresh keeps you logged in
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY)
-      return saved ? JSON.parse(saved) : null
-    } catch {
-      return null
+  const [user, setUser] = useState(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [sessionError, setSessionError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+
+  // On startup (and on every retry), ask the server "who am I?"
+  useEffect(() => {
+    let cancelled = false
+    api
+      .get('/auth/me')
+      .then(({ data }) => {
+        if (!cancelled) setUser(data.user)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        // 401 simply means "not logged in". Anything else (network down, server
+        // error) means we DON'T KNOW, so we say so instead of logging the user out.
+        if (err.response?.status !== 401) setSessionError(getErrorMessage(err))
+      })
+      .finally(() => {
+        if (!cancelled) setAuthLoading(false)
+      })
+    return () => {
+      cancelled = true
     }
-  })
+  }, [attempt])
 
-  const saveUser = (u) => {
-    setUser(u)
-    if (u) localStorage.setItem(STORAGE_KEY, JSON.stringify(u))
-    else localStorage.removeItem(STORAGE_KEY)
+  const retrySession = () => {
+    setSessionError('')
+    setAuthLoading(true)
+    setAttempt((n) => n + 1)
   }
 
-  // TEMPORARY fake auth. Replaced by real API calls in Phase 8.
-  const login = async (email) => {
-    saveUser({
-      id: 1,
-      name: email.split('@')[0],
-      email,
-      storageUsed: 0,
-      storageLimit: 1024 * 1024 * 1024, // 1 GB in bytes
-    })
+  // If any request later says the session is gone, forget the user
+  useEffect(() => {
+    const onUnauthorized = () => setUser(null)
+    window.addEventListener('drivea:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('drivea:unauthorized', onUnauthorized)
+  }, [])
+
+  const login = async (email, password) => {
+    const { data } = await unwrap(() => api.post('/auth/login', { email, password }))
+    setUser(data.user)
   }
 
-  const register = async (name, email) => {
-    saveUser({
-      id: 1,
-      name,
-      email,
-      storageUsed: 0,
-      storageLimit: 1024 * 1024 * 1024,
-    })
+  const register = async (name, email, password) => {
+    const { data } = await unwrap(() =>
+      api.post('/auth/register', { name, email, password })
+    )
+    setUser(data.user)
   }
 
-  const logout = () => saveUser(null)
+  // If the server can't be reached, we are NOT logged out, so this throws
+  const logout = async () => {
+    await unwrap(() => api.post('/auth/logout'))
+    setUser(null)
+  }
 
-  const value = { user, login, register, logout }
+  // Re-read the account (storage numbers) from the server
+  const refreshUser = async () => {
+    const { data } = await unwrap(() => api.get('/auth/me'))
+    setUser(data.user)
+  }
+
+  const value = {
+    user,
+    authLoading,
+    sessionError,
+    retrySession,
+    login,
+    register,
+    logout,
+    refreshUser,
+  }
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }
 
-// A small helper so components can write: const { user } = useApp()
 // eslint-disable-next-line react-refresh/only-export-components
 export function useApp() {
   const context = useContext(AppContext)
