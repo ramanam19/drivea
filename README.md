@@ -139,9 +139,8 @@ because the login cookie and the CORS setting depend on the host name.
 
 ## Live demo
 
-**https://drivea-bgjg.onrender.com**
-
 [![Live demo](https://img.shields.io/badge/live-demo-2563eb)](https://drivea-bgjg.onrender.com)
+**https://drivea-bgjg.onrender.com**
 
 The app runs on a free instance, which sleeps when idle, so the first load
 can take up to a minute. It is a public demo: please don't upload sensitive files.
