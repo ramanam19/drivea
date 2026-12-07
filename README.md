@@ -4,8 +4,6 @@ A cloud storage app in the style of Google Drive: upload files, organize them in
 folders, preview them in the browser, share them with public links, and recover
 deleted items from the trash.
 
-> Add a screenshot or two here: `![Drivea dashboard](docs/dashboard.png)`
-
 ## Features
 
 - Register and log in (JWT in an HTTP-only cookie)
@@ -138,3 +136,12 @@ because the login cookie and the CORS setting depend on the host name.
 | `frontend` | `npm run dev` | Dev server |
 | `frontend` | `npm run lint` | ESLint |
 | `frontend` | `npm run build` | Production build |
+
+## Live demo
+
+**https://drivea-bgjg.onrender.com**
+
+[![Live demo](https://img.shields.io/badge/live-demo-2563eb)](https://drivea-bgjg.onrender.com)
+
+The app runs on a free instance, which sleeps when idle, so the first load
+can take up to a minute. It is a public demo: please don't upload sensitive files.
